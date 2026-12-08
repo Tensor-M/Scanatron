@@ -1,3 +1,42 @@
 # Scanatron
 
-Scan paper pages with your phone or computer camera and export clean, high-quality PNGs. All processing happens on your device.
+Scan paper pages with your phone or computer camera and export clean, high-quality PNGs. All processing happens on your device; nothing is uploaded.
+
+## What works so far
+
+- Live camera feed on iOS Safari, Android Chrome and desktop browsers, with camera switching and a flashlight button where the device supports it.
+- Page-edge detection (OpenCV.js in a Web Worker) with an outline drawn over the preview.
+- Auto-capture: hold the page still for about 0.7 s and it takes the shot. It will not take the same page twice, so you can just keep turning pages. A manual shutter (or Space/Enter on desktop) is always available.
+- Import photos with the file picker, drag and drop, or paste.
+- Pages are saved in the browser (IndexedDB), so a reload does not lose them.
+
+Coming next: automatic cleanup (crop, lighting, sharpening, blur check), the page tray with reordering and PNG export, and an installable app.
+
+## Run locally
+
+The camera needs HTTPS or `localhost`.
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000  (add ?debug for resolution, fps and detector stats)
+```
+
+To try it on a phone during development, use any HTTPS tunnel to that port.
+
+## Tests
+
+The end-to-end test runs the app in headless Chromium with a simulated camera, using generated scenes with known page corners. It needs Python with Pillow and numpy, plus Node with Playwright.
+
+```sh
+python3 tests/scenes.py stills /tmp/scenes
+python3 tests/scenes.py video /tmp/cam.y4m
+node tests/e2e.mjs /tmp/scenes /tmp/cam.y4m
+```
+
+## Deploy
+
+`.github/workflows/pages.yml` publishes the site to GitHub Pages on every push to `main`. In the repo settings, set Pages to deploy from "GitHub Actions".
+
+## Third-party
+
+`vendor/opencv/opencv.js` is OpenCV 4.10 (Apache 2.0, see `vendor/opencv/LICENSE`).
