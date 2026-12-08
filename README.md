@@ -33,6 +33,16 @@ python3 tests/scenes.py video /tmp/cam.y4m
 node tests/e2e.mjs /tmp/scenes /tmp/cam.y4m
 ```
 
+## Icons
+
+The icons in `icons/` are generated, not drawn. `tools/icons/gen_icon.py` computes the camera from the parameters at the top of the file and checks its geometry (symmetry, fillet tangency, fit). To change the icon, edit those parameters and rebuild everything:
+
+```sh
+node tools/icons/build.mjs
+```
+
+`icon.svg` is the full-detail icon. `favicon.svg` and `favicon.ico` use a simplified version that stays readable at 16 and 32 px.
+
 ## Deploy
 
 `.github/workflows/pages.yml` publishes the site to GitHub Pages on every push to `main`. In the repo settings, set Pages to deploy from "GitHub Actions".
