@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Scan paper pages with your camera and export clean, high-quality PNGs. Everything runs on your device.">
+  <title>Scanatron</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="app">
+    <main class="viewer" id="viewer">
+      <video id="video" playsinline muted autoplay disablepictureinpicture></video>
+      <canvas id="overlay" class="overlay"></canvas>
+      <div class="flash" id="flash"></div>
+
+      <header class="topbar">
+        <span class="brand">Scanatron</span>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="torchBtn" type="button" aria-label="Flashlight" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z"/></svg>
+          </button>
+          <button class="icon-btn" id="switchBtn" type="button" aria-label="Switch camera" hidden>
+            <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" class="thin"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2" class="thin"/></svg>
+          </button>
+          <button class="pill" id="autoBtn" type="button" aria-pressed="true">Auto</button>
+        </div>
+      </header>
+
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <p class="debug" id="debug" hidden></p>
+
+      <footer class="controls">
+        <button class="tray-btn" id="trayBtn" type="button" aria-label="Show scanned pages">
+          <img id="lastThumb" alt="" hidden>
+          <span class="count" id="count">0</span>
+        </button>
+        <button class="shutter" id="shutter" type="button" aria-label="Take photo" disabled>
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="36" class="ring-bg"/>
+            <circle cx="40" cy="40" r="36" class="ring" id="ring"/>
+          </svg>
+          <span class="shutter-core"></span>
+        </button>
+        <button class="icon-btn import-btn" id="importBtn" type="button" aria-label="Import photos">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" class="thin"/><path d="M4 17l5-5 4 4 2-2 5 5" class="thin"/><circle cx="16" cy="9" r="1.8"/></svg>
+        </button>
+      </footer>
+
+      <section class="start" id="start">
+        <h1>Scanatron</h1>
+        <p>Point your camera at a page. It finds the edges and takes the shot when you hold still, so you can keep turning pages.</p>
+        <button class="primary" id="startBtn" type="button">Start camera</button>
+        <button class="secondary" id="startImportBtn" type="button">Import photos instead</button>
+        <button class="text-link" id="startPagesBtn" type="button" hidden></button>
+        <p class="error" id="startError" hidden></p>
+        <p class="fine">Your pages never leave this device.</p>
+      </section>
+    </main>
+
+    <aside class="tray" id="tray" aria-label="Scanned pages">
+      <div class="tray-head">
+        <h2>Pages <span id="trayCount">0</span></h2>
+        <div class="tray-actions">
+          <button class="text-btn" id="clearBtn" type="button">Clear all</button>
+          <button class="icon-btn tray-close" id="trayClose" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" class="thin"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="tray-empty" id="trayEmpty">Scanned pages show up here.</p>
+      <ol class="pages" id="pageList"></ol>
+    </aside>
+  </div>
+
+  <div class="dropzone" id="dropzone" hidden><p>Drop photos to add them as pages</p></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <input type="file" id="fileInput" accept="image/*" multiple hidden>
+</body>
+</html>
