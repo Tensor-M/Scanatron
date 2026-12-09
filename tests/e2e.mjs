@@ -107,6 +107,43 @@ for i in z.infolist():
   check(listing.length === names.length && okPngs === names.length && listing[0].startsWith('page-01.png'),
     `export: ZIP holds ${okPngs}/${names.length} PNG pages (first: ${listing[0]})`);
 
+  /* Tray: tap opens the page view; rotate; drag to reorder; retake. */
+  const info = () => page.evaluate(() => window.scanatron.state.pages.map((p) => ({ id: p.id, w: p.cleanWidth, h: p.cleanHeight })));
+  const before = await info();
+  await page.click('.page[data-id] >> nth=0');
+  await page.waitForSelector('#pageView:not([hidden])');
+  const title = await page.textContent('#pageView .pv-title');
+  check(title === `Page 1 of ${before.length}`, `tray: tapping a page opens it ("${title}")`);
+  await page.click('#pageView [data-act="right"]');
+  await page.waitForFunction((w) => window.scanatron.state.pages[0].cleanHeight === w, before[0].w, { timeout: 10000 });
+  const rotated = (await info())[0];
+  check(rotated.w === before[0].h && rotated.h === before[0].w, `tray: rotate turns the page (${before[0].w}x${before[0].h} -> ${rotated.w}x${rotated.h})`);
+  if (shotDir) await page.screenshot({ path: join(shotDir, 'page-view.png') });
+  await page.click('#pageView [data-act="close"]');
+
+  const a = await page.locator('.page[data-id] >> nth=0').boundingBox();
+  const c = await page.locator('.page[data-id] >> nth=2').boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2, { steps: 3 });
+  await page.mouse.move(c.x + c.width * 0.75, c.y + c.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const reordered = await info();
+  const savedIds = await page.evaluate(async () => (await window.scanatron.pages.all()).map((p) => p.id));
+  check(reordered[2].id === before[0].id && reordered[0].id === before[1].id && savedIds.join() === reordered.map((p) => p.id).join(),
+    'tray: dragging page 1 onto page 3 moves it there and saves the order');
+
+  await page.click('.page[data-id] >> nth=1');
+  await page.click('#pageView [data-act="retake"]');
+  await page.waitForFunction((n) => window.scanatron.state.pages.length === n, before.length - 1, { timeout: 10000 });
+  const retake = await page.evaluate(() => window.scanatron.state.retakeOrder);
+  check(retake !== null, 'tray: retake removes the page and keeps its place for the next shot');
+  await page.evaluate(() => { window.scanatron.state.retakeOrder = null; });
+
+  const sw = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()));
+  check(sw, 'install: offline service worker is registered');
+
   /* Pages saved by the earlier version (no cleaned image yet) get cleaned after an update. */
   await page.evaluate(async () => {
     const all = await window.scanatron.pages.all();

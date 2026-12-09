@@ -72,6 +72,8 @@
         <button class="secondary" id="startImportBtn" type="button">Import photos instead</button>
         <button class="text-link" id="startPagesBtn" type="button" hidden></button>
         <p class="error" id="startError" hidden></p>
+        <button class="text-link install" id="installBtn" type="button" hidden>Install app</button>
+        <p class="fine" id="iosInstall" hidden>To install, tap Share, then Add to Home Screen.</p>
         <p class="fine">Your pages never leave this device.</p>
       </section>
     </main>
@@ -91,9 +93,35 @@
         <button class="secondary small" id="zipBtn" type="button">Download ZIP</button>
       </div>
       <p class="tray-empty" id="trayEmpty">Scanned pages show up here.</p>
+      <p class="tray-tip" id="trayTip" hidden>Tap a page to view, rotate or retake it. Hold and drag to reorder.</p>
       <ol class="pages" id="pageList"></ol>
     </aside>
   </div>
+
+  <section class="page-view" id="pageView" aria-label="Page" hidden>
+    <header class="pv-bar">
+      <button class="icon-btn" type="button" data-act="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" class="thin"/></svg>
+      </button>
+      <span class="pv-title"></span>
+      <button class="pill" type="button" data-act="original" aria-pressed="false">Original</button>
+    </header>
+    <div class="pv-stage">
+      <button class="icon-btn pv-nav" type="button" data-act="prev" aria-label="Previous page">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" class="thin"/></svg>
+      </button>
+      <img class="pv-image" alt="">
+      <button class="icon-btn pv-nav" type="button" data-act="next" aria-label="Next page">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" class="thin"/></svg>
+      </button>
+    </div>
+    <footer class="pv-actions">
+      <button type="button" data-act="left"><svg viewBox="0 0 24 24"><path d="M9 4L4 9l5 5" class="thin"/><path d="M4 9h9a6 6 0 0 1 0 12h-2" class="thin"/></svg>Rotate</button>
+      <button type="button" data-act="right"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-5 5" class="thin"/><path d="M20 9h-9a6 6 0 0 0 0 12h2" class="thin"/></svg>Rotate</button>
+      <button type="button" data-act="retake"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" class="thin"/><circle cx="12" cy="13" r="3.5" class="thin"/></svg>Retake</button>
+      <button type="button" data-act="delete" class="danger"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" class="thin"/></svg>Delete</button>
+    </footer>
+  </section>
 
   <div class="dropzone" id="dropzone" hidden><p>Drop photos to add them as pages</p></div>
   <div class="toast" id="toast" role="status" hidden></div>

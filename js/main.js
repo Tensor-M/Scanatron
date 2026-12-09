@@ -1,9 +1,11 @@
 import { Camera, CameraError } from './camera.js';
 import { Detector } from './detector.js';
 import { makeZip } from './zip.js';
+import { PageViewer } from './viewer.js';
+import { enableReorder } from './reorder.js';
 import { AutoCapture } from './autocapture.js';
 import { pages, newId, requestPersistence } from './store.js';
-import { imageDataFrom, loadImage, encodePage, scaledSize, MAX_CANVAS_PIXELS } from './images.js';
+import { imageDataFrom, loadImage, encodePage, rotateQuarter, scaledSize, MAX_CANVAS_PIXELS } from './images.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -14,6 +16,7 @@ const els = {
   start: $('start'), startBtn: $('startBtn'), startImportBtn: $('startImportBtn'), startPagesBtn: $('startPagesBtn'), startError: $('startError'),
   tray: $('tray'), trayClose: $('trayClose'), trayCount: $('trayCount'), trayEmpty: $('trayEmpty'),
   blurPrompt: $('blurPrompt'), blurText: $('blurText'), blurThumb: $('blurThumb'), blurRetake: $('blurRetake'), blurKeep: $('blurKeep'),
+  pageView: $('pageView'), installBtn: $('installBtn'), iosInstall: $('iosInstall'), trayTip: $('trayTip'),
   exportBar: $('exportBar'), shareBtn: $('shareBtn'), zipBtn: $('zipBtn'),
   pageList: $('pageList'), clearBtn: $('clearBtn'), dropzone: $('dropzone'), toast: $('toast'), fileInput: $('fileInput'),
 };
@@ -41,6 +44,7 @@ const state = {
   pages: [],
   pendingCount: 0,
   thumbUrls: new Map(),
+  retakeOrder: null,
   fps: 0,
 };
 
@@ -237,9 +241,11 @@ async function processImage(blob, source, live, liveAspect) {
   const sameFraming = live?.quad && Math.abs(width / height - liveAspect) < 0.02;
   const hint = sameFraming ? live.quad : undefined;
   const r = await detector.detect(imageDataFrom(img, width, height, STILL_SIZE), { hint });
+  const order = state.retakeOrder ?? Date.now() + Math.random();
+  state.retakeOrder = null;
   const page = {
     id: newId(),
-    order: Date.now() + Math.random(),
+    order,
     createdAt: Date.now(),
     source,
     original: blob,
@@ -250,6 +256,7 @@ async function processImage(blob, source, live, liveAspect) {
   await cleanPage(page, img);
   await pages.add(page);
   state.pages.push(page);
+  state.pages.sort((a, b) => a.order - b.order);
   if (page.blurry) askAboutBlur(page);
 }
 
@@ -358,6 +365,7 @@ function renderTray() {
   els.trayEmpty.hidden = n + state.pendingCount > 0;
   els.clearBtn.hidden = n === 0;
   els.exportBar.hidden = n === 0;
+  els.trayTip.hidden = n === 0;
   els.startPagesBtn.hidden = n === 0;
   els.startPagesBtn.textContent = n === 1 ? 'View 1 scanned page' : `View ${n} scanned pages`;
 
@@ -427,6 +435,35 @@ function resetClearBtn() {
   clearTimeout(clearTimer);
   els.clearBtn.classList.remove('confirm');
   els.clearBtn.textContent = 'Clear all';
+}
+
+/* ---------- page actions ---------- */
+
+async function rotatePage(page, dir) {
+  const r = await rotateQuarter(page.cleaned, dir, THUMB_SIZE);
+  Object.assign(page, { cleaned: r.png, thumb: r.thumb, cleanWidth: r.width, cleanHeight: r.height, rotation: ((page.rotation || 0) + dir + 4) % 4 });
+  await pages.put(page);
+  dropThumbUrl(page.id);
+  renderTray();
+}
+
+/* Removes the page and puts the next shot in its place. */
+async function retakePage(page) {
+  const n = state.pages.indexOf(page) + 1;
+  state.retakeOrder = page.order;
+  await deletePage(page.id);
+  els.tray.classList.remove('open');
+  if (!camera.active) await startCamera(camera.deviceId || undefined);
+  toast(`Retaking page ${n}. Point the camera at it.`);
+}
+
+async function applyOrder(ids) {
+  const byId = new Map(state.pages.map((p) => [p.id, p]));
+  state.pages = ids.map((id) => byId.get(id)).filter(Boolean);
+  for (const [i, p] of state.pages.entries()) {
+    if (p.order !== i) { p.order = i; await pages.put(p); }
+  }
+  renderTray();
 }
 
 /* ---------- export ---------- */
@@ -529,6 +566,13 @@ function bindEvents() {
   els.startPagesBtn.addEventListener('click', () => els.tray.classList.add('open'));
   els.trayClose.addEventListener('click', () => els.tray.classList.remove('open'));
   els.clearBtn.addEventListener('click', clearAll);
+  const viewer = new PageViewer(els.pageView, {
+    getPages: () => state.pages,
+    onRotate: rotatePage,
+    onDelete: (p) => deletePage(p.id),
+    onRetake: retakePage,
+  });
+  enableReorder(els.pageList, { onTap: (id) => viewer.open(id), onReorder: applyOrder });
   els.shareBtn.hidden = !canShareFiles();
   els.shareBtn.addEventListener('click', sharePages);
   els.zipBtn.addEventListener('click', downloadZip);
@@ -573,6 +617,29 @@ function bindEvents() {
   });
 }
 
+function setUpInstall() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Offline support unavailable', err));
+  }
+  if (standalone) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  els.iosInstall.hidden = !ios;
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    els.installBtn.hidden = false;
+  });
+  els.installBtn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice.catch(() => {});
+    deferred = null;
+    els.installBtn.hidden = true;
+  });
+}
+
 async function init() {
   bindEvents();
   setAuto(state.autoMode);
@@ -592,6 +659,7 @@ async function init() {
       : 'The camera only works over HTTPS. You can still import photos.';
     els.startError.hidden = false;
   }
+  setUpInstall();
   if (DEBUG) window.scanatron = { camera, detector, auto, state, pages };
   requestAnimationFrame(frame);
 }
