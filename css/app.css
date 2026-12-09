@@ -225,7 +225,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   font-weight: 600;
 }
 .text-link { color: var(--accent); padding: 8px; font-weight: 600; }
-@media (min-width: 960px) { .text-link { display: none; } }
+@media (min-width: 960px) { .text-link:not(.install) { display: none; } }
 .primary { background: var(--accent); color: #fff; }
 .secondary { background: var(--panel-2); }
 
@@ -402,3 +402,36 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .export { display: flex; gap: 8px; padding: 0 16px 12px; }
 .export button { flex: 1; }
+
+.tray-tip { color: var(--muted); font-size: 13px; margin: 0; padding: 0 20px 8px; }
+.page { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.page img { pointer-events: none; }
+.page.dragging { transform: scale(1.06); opacity: 0.85; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); z-index: 2; cursor: grabbing; }
+.pages.reordering .page:not(.dragging) { transition: transform 0.15s; }
+
+/* Full-screen page view */
+.page-view {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.page-view.busy { cursor: progress; }
+.page-view.busy .pv-image { opacity: 0.5; }
+.pv-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.pv-title { font-weight: 600; }
+.pv-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; }
+.pv-image { max-width: calc(100% - 112px); max-height: 100%; object-fit: contain; background: #fff; box-shadow: 0 6px 30px rgba(255, 255, 255, 0.06); }
+.pv-nav:disabled { visibility: hidden; }
+.pv-actions { display: flex; justify-content: space-around; padding: 10px 8px 14px; border-top: 1px solid #22262d; }
+.pv-actions button { display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--text); padding: 6px 10px; min-width: 64px; }
+.pv-actions svg { width: 26px; height: 26px; }
+.pv-actions svg .thin, .pv-bar svg .thin, .pv-nav svg .thin { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pv-actions .danger { color: var(--danger); }
+@media (max-width: 600px) {
+  .pv-nav { display: none; }
+  .pv-image { max-width: 100%; }
+}

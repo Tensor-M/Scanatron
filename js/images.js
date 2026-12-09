@@ -62,14 +62,34 @@ export async function imageDataToBlob({ data, width, height }, type = 'image/jpe
 export async function encodePage({ data, width, height }, thumbSize) {
   const c = makeCanvas(width, height);
   c.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+  return encodeCanvas(c, thumbSize);
+}
+
+/* Encodes and then frees the canvas. */
+export async function encodeCanvas(c, thumbSize) {
   const png = await canvasToBlob(c, 'image/png');
-  const [tw, th] = scaledSize(width, height, thumbSize);
+  const [tw, th] = scaledSize(c.width, c.height, thumbSize);
   const t = makeCanvas(tw, th);
   const tctx = t.getContext('2d');
   tctx.imageSmoothingQuality = 'high';
   tctx.drawImage(c, 0, 0, tw, th);
+  const width = c.width;
+  const height = c.height;
   releaseCanvas(c);
   const thumb = await canvasToBlob(t, 'image/jpeg', 0.85);
   releaseCanvas(t);
-  return { png, thumb };
+  return { png, thumb, width, height };
+}
+
+/* A quarter turn of an image blob: dir 1 = clockwise, -1 = counter-clockwise. */
+export async function rotateQuarter(blob, dir, thumbSize) {
+  const img = await loadImage(blob);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const c = makeCanvas(h, w);
+  const ctx = c.getContext('2d');
+  ctx.translate(h / 2, w / 2);
+  ctx.rotate((dir * Math.PI) / 2);
+  ctx.drawImage(img, -w / 2, -h / 2);
+  return encodeCanvas(c, thumbSize);
 }

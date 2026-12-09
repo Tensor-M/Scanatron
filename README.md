@@ -8,7 +8,9 @@ Scan paper pages with your phone or computer camera and export clean, high-quali
 - Page-edge detection (OpenCV.js in a Web Worker) with an outline drawn over the preview. It handles stapled packets, where the sheets underneath stick out around the top page.
 - Auto-capture: keep the page roughly in frame for about half a second and it takes the shot. Normal hand shake is fine. It will not take the same page twice, so you can just keep turning pages. A manual shutter (or Space/Enter on desktop) is always available.
 - Import photos with the file picker, drag and drop, or paste.
-- Pages are saved in the browser (IndexedDB), so a reload does not lose them.
+- Pages are saved in the browser (IndexedDB), so a reload or an update does not lose them.
+- Page tray: tap a page to view it full size, compare with the original photo, rotate, retake (the new shot takes its place) or delete. Hold and drag to reorder.
+- Installable: Add to Home Screen on iOS, Install app on Android and desktop. Works offline after the first visit.
 
 - Automatic cleanup of every page at full resolution: crop and straighten, remove shadows (including your own hand or phone shadow) and uneven lighting, white paper and dark ink, and sharpening matched to how blurry the shot is. A shot too blurry to fix asks whether to retake or keep it.
 - Export: Download ZIP (one full-resolution PNG per page), or Save or share, which opens the share sheet on phones (Save to Photos or Files on iOS).
