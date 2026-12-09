@@ -36,6 +36,15 @@
         </div>
       </header>
 
+      <div class="blur-prompt" id="blurPrompt" role="alertdialog" aria-labelledby="blurText" hidden>
+        <img id="blurThumb" alt="">
+        <p id="blurText"></p>
+        <div class="blur-actions">
+          <button class="primary small" id="blurRetake" type="button">Retake</button>
+          <button class="secondary small" id="blurKeep" type="button">Keep</button>
+        </div>
+      </div>
+
       <p class="hint" id="hint" aria-live="polite"></p>
       <p class="debug" id="debug" hidden></p>
 
@@ -76,6 +85,10 @@
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" class="thin"/></svg>
           </button>
         </div>
+      </div>
+      <div class="export" id="exportBar" hidden>
+        <button class="primary small" id="shareBtn" type="button" hidden>Save or share</button>
+        <button class="secondary small" id="zipBtn" type="button">Download ZIP</button>
       </div>
       <p class="tray-empty" id="trayEmpty">Scanned pages show up here.</p>
       <ol class="pages" id="pageList"></ol>

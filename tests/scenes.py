@@ -209,6 +209,13 @@ def stills(out_dir, count=24):
         truth[name] = {"quad": [[x / W, y / H] for x, y in quad], "background": kind + (" packet" if packet else "")}
     (out / "truth.json").write_text(json.dumps(truth, indent=1))
 
+    # A shot too blurry to fix, which the app should flag.
+    extra = out / "extra"
+    extra.mkdir(exist_ok=True)
+    W, H = 1200, 1600
+    bg, _ = background(rng, W, H)
+    composite(make_page(rng), random_quad(rng, W, H), bg, rng, blur=7).save(extra / "too-blurry.png")
+
 
 def video(path, W=720, H=960, fps=15):
     """A handheld packet: 0-1s empty, 1-4s packet with page A on top (hand shake),

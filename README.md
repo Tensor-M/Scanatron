@@ -10,7 +10,8 @@ Scan paper pages with your phone or computer camera and export clean, high-quali
 - Import photos with the file picker, drag and drop, or paste.
 - Pages are saved in the browser (IndexedDB), so a reload does not lose them.
 
-Coming next: automatic cleanup (crop, lighting, sharpening, blur check), the page tray with reordering and PNG export, and an installable app.
+- Automatic cleanup of every page at full resolution: crop and straighten, remove shadows (including your own hand or phone shadow) and uneven lighting, white paper and dark ink, and sharpening matched to how blurry the shot is. A shot too blurry to fix asks whether to retake or keep it.
+- Export: Download ZIP (one full-resolution PNG per page), or Save or share, which opens the share sheet on phones (Save to Photos or Files on iOS).
 
 ## Run locally
 

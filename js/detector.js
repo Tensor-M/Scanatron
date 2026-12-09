@@ -26,6 +26,15 @@ export class Detector {
       this.worker.postMessage({ id, type: 'detect', image: imageData, opts }, [imageData.data.buffer]);
     });
   }
+
+  /* Full cleanup of one page at full resolution. imageData's buffer is transferred. */
+  clean(imageData, quad, opts = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.calls.set(id, { resolve, reject });
+      this.worker.postMessage({ id, type: 'clean', image: imageData, quad, opts }, [imageData.data.buffer]);
+    });
+  }
 }
 
 export const SIG_W = 24;

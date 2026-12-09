@@ -1,8 +1,9 @@
 import { Camera, CameraError } from './camera.js';
 import { Detector } from './detector.js';
+import { makeZip } from './zip.js';
 import { AutoCapture } from './autocapture.js';
 import { pages, newId, requestPersistence } from './store.js';
-import { imageDataFrom, loadImage, imageDataToBlob, scaledSize } from './images.js';
+import { imageDataFrom, loadImage, encodePage, scaledSize, MAX_CANVAS_PIXELS } from './images.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -12,6 +13,8 @@ const els = {
   trayBtn: $('trayBtn'), lastThumb: $('lastThumb'), count: $('count'), importBtn: $('importBtn'),
   start: $('start'), startBtn: $('startBtn'), startImportBtn: $('startImportBtn'), startPagesBtn: $('startPagesBtn'), startError: $('startError'),
   tray: $('tray'), trayClose: $('trayClose'), trayCount: $('trayCount'), trayEmpty: $('trayEmpty'),
+  blurPrompt: $('blurPrompt'), blurText: $('blurText'), blurThumb: $('blurThumb'), blurRetake: $('blurRetake'), blurKeep: $('blurKeep'),
+  exportBar: $('exportBar'), shareBtn: $('shareBtn'), zipBtn: $('zipBtn'),
   pageList: $('pageList'), clearBtn: $('clearBtn'), dropzone: $('dropzone'), toast: $('toast'), fileInput: $('fileInput'),
 };
 
@@ -216,11 +219,12 @@ function flash() {
 }
 
 let queue = Promise.resolve();
-function enqueue(job) {
-  state.pendingCount++;
+function enqueue(job, showPlaceholder = true) {
+  const n = showPlaceholder ? 1 : 0;
+  state.pendingCount += n;
   renderTray();
   queue = queue.then(job).catch((err) => toast(err.message)).finally(() => {
-    state.pendingCount--;
+    state.pendingCount -= n;
     renderTray();
   });
   return queue;
@@ -232,8 +236,7 @@ async function processImage(blob, source, live, liveAspect) {
   const height = img.naturalHeight;
   const sameFraming = live?.quad && Math.abs(width / height - liveAspect) < 0.02;
   const hint = sameFraming ? live.quad : undefined;
-  const r = await detector.detect(imageDataFrom(img, width, height, STILL_SIZE), { thumbSize: THUMB_SIZE, hint });
-  const quad = r.quad || hint || null;
+  const r = await detector.detect(imageDataFrom(img, width, height, STILL_SIZE), { hint });
   const page = {
     id: newId(),
     order: Date.now() + Math.random(),
@@ -242,12 +245,82 @@ async function processImage(blob, source, live, liveAspect) {
     original: blob,
     width,
     height,
-    quad,
-    sharpness: r.sharpness,
-    thumb: await imageDataToBlob(r.thumb),
+    quad: r.quad || hint || null,
   };
+  await cleanPage(page, img);
   await pages.add(page);
   state.pages.push(page);
+  if (page.blurry) askAboutBlur(page);
+}
+
+/* Crop, flatten lighting and shadows, and sharpen at full resolution (capped at what
+   a canvas can hold on iOS). Stores the result as a PNG plus a small thumbnail. */
+async function cleanPage(page, img) {
+  img = img || await loadImage(page.original);
+  const s = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (page.width * page.height)));
+  const full = imageDataFrom(img, page.width, page.height, Math.round(Math.max(page.width, page.height) * s));
+  const r = await detector.clean(full, page.quad);
+  const { png, thumb } = await encodePage(r.image, THUMB_SIZE);
+  Object.assign(page, {
+    cleaned: png,
+    cleanWidth: r.image.width,
+    cleanHeight: r.image.height,
+    thumb,
+    blur: r.blur,
+    blurry: r.blurry && !page.keptBlurry,
+  });
+}
+
+/* Pages saved before cleanup existed get cleaned once, in the background. */
+function cleanOldPages() {
+  for (const page of state.pages) {
+    if (page.cleaned) continue;
+    enqueue(async () => {
+      await cleanPage(page);
+      await pages.put(page);
+      dropThumbUrl(page.id);
+    }, false);
+  }
+}
+
+/* ---------- blurry shots ---------- */
+
+const blurQueue = [];
+
+function askAboutBlur(page) {
+  blurQueue.push(page.id);
+  showBlurPrompt();
+}
+
+function showBlurPrompt() {
+  const id = blurQueue[0];
+  const page = state.pages.find((p) => p.id === id);
+  if (!id || !page) {
+    if (id) { blurQueue.shift(); showBlurPrompt(); return; }
+    els.blurPrompt.hidden = true;
+    return;
+  }
+  const n = state.pages.indexOf(page) + 1;
+  els.blurText.textContent = `Page ${n} is too blurry to fix.`;
+  els.blurThumb.src = thumbUrl(page);
+  els.blurPrompt.hidden = false;
+}
+
+async function resolveBlur(keep) {
+  const id = blurQueue.shift();
+  const page = state.pages.find((p) => p.id === id);
+  if (page) {
+    if (keep) {
+      page.blurry = false;
+      page.keptBlurry = true;
+      await pages.put(page);
+    } else {
+      await deletePage(page.id);
+      if (camera.active) toast('Deleted. Hold the page steady and it will scan again.');
+    }
+  }
+  renderTray();
+  showBlurPrompt();
 }
 
 async function importFiles(files) {
@@ -262,6 +335,12 @@ async function importFiles(files) {
 }
 
 /* ---------- tray ---------- */
+
+function dropThumbUrl(id) {
+  const url = state.thumbUrls.get(id);
+  if (url) URL.revokeObjectURL(url);
+  state.thumbUrls.delete(id);
+}
 
 function thumbUrl(page) {
   let url = state.thumbUrls.get(page.id);
@@ -278,6 +357,7 @@ function renderTray() {
   els.trayCount.textContent = String(n);
   els.trayEmpty.hidden = n + state.pendingCount > 0;
   els.clearBtn.hidden = n === 0;
+  els.exportBar.hidden = n === 0;
   els.startPagesBtn.hidden = n === 0;
   els.startPagesBtn.textContent = n === 1 ? 'View 1 scanned page' : `View ${n} scanned pages`;
 
@@ -302,6 +382,12 @@ function renderTray() {
     del.setAttribute('aria-label', `Delete page ${i + 1}`);
     del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     li.append(img, num, del);
+    if (p.blurry) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'Blurry';
+      li.append(badge);
+    }
     frag.append(li);
   });
   for (let i = 0; i < state.pendingCount; i++) {
@@ -315,9 +401,7 @@ function renderTray() {
 async function deletePage(id) {
   await pages.remove(id);
   state.pages = state.pages.filter((p) => p.id !== id);
-  const url = state.thumbUrls.get(id);
-  if (url) URL.revokeObjectURL(url);
-  state.thumbUrls.delete(id);
+  dropThumbUrl(id);
   auto.forgetLastPage();
   renderTray();
 }
@@ -343,6 +427,63 @@ function resetClearBtn() {
   clearTimeout(clearTimer);
   els.clearBtn.classList.remove('confirm');
   els.clearBtn.textContent = 'Clear all';
+}
+
+/* ---------- export ---------- */
+
+function exportFiles() {
+  const pending = state.pages.filter((p) => !p.cleaned).length + state.pendingCount;
+  if (pending) {
+    toast(`Still cleaning ${pending} page${pending === 1 ? '' : 's'}. Try again in a moment.`);
+    return null;
+  }
+  const width = String(state.pages.length).length < 2 ? 2 : String(state.pages.length).length;
+  return state.pages.map((p, i) => new File([p.cleaned], `page-${String(i + 1).padStart(width, '0')}.png`, { type: 'image/png' }));
+}
+
+function canShareFiles() {
+  try {
+    return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] }));
+  } catch (_) {
+    return false;
+  }
+}
+
+/* The share sheet is how iOS saves images to Photos or Files. It has to be opened
+   straight from the tap, so the files are built synchronously from what's in memory. */
+async function sharePages() {
+  const files = exportFiles();
+  if (!files) return;
+  try {
+    await navigator.share({ files, title: 'Scanned pages' });
+  } catch (err) {
+    if (err.name !== 'AbortError') toast('Sharing failed: ' + err.message + '. Try Download ZIP.');
+  }
+}
+
+async function downloadZip() {
+  const files = exportFiles();
+  if (!files) return;
+  els.zipBtn.disabled = true;
+  els.zipBtn.textContent = 'Preparing…';
+  try {
+    const zip = await makeZip(files.map((f) => ({ name: f.name, blob: f })));
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(zip);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scanatron-${stamp}.zip`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    toast('Could not make the ZIP: ' + err.message);
+  } finally {
+    els.zipBtn.disabled = false;
+    els.zipBtn.textContent = 'Download ZIP';
+  }
 }
 
 /* ---------- misc UI ---------- */
@@ -388,6 +529,11 @@ function bindEvents() {
   els.startPagesBtn.addEventListener('click', () => els.tray.classList.add('open'));
   els.trayClose.addEventListener('click', () => els.tray.classList.remove('open'));
   els.clearBtn.addEventListener('click', clearAll);
+  els.shareBtn.hidden = !canShareFiles();
+  els.shareBtn.addEventListener('click', sharePages);
+  els.zipBtn.addEventListener('click', downloadZip);
+  els.blurRetake.addEventListener('click', () => resolveBlur(false));
+  els.blurKeep.addEventListener('click', () => resolveBlur(true));
   els.pageList.addEventListener('click', (e) => {
     const del = e.target.closest('.del');
     if (del) deletePage(del.closest('.page').dataset.id);
@@ -437,6 +583,8 @@ async function init() {
     toast('Saved pages could not be loaded: ' + err.message);
   }
   renderTray();
+  for (const p of state.pages) if (p.blurry) askAboutBlur(p);
+  cleanOldPages();
   if (!Camera.supported()) {
     els.startBtn.hidden = true;
     els.startError.textContent = window.isSecureContext
