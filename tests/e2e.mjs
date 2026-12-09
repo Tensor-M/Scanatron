@@ -69,6 +69,54 @@ if (scenesDir) {
     console.log(`  ${names[i]} (${t.background}) corner error ${err === Infinity ? 'not found' : (err * 100).toFixed(2) + '%'}`);
   });
   check(good >= Math.ceil(names.length * 0.9), `import: ${good}/${names.length} pages located within 2%`);
+
+  const cleaned = await page.evaluate(async () => (await window.scanatron.pages.all()).map((p) => ({
+    ok: p.cleaned instanceof Blob && p.cleaned.type === 'image/png' && p.cleaned.size > 0,
+    blurry: p.blurry, blur: p.blur, w: p.cleanWidth, h: p.cleanHeight,
+  })));
+  cleaned.forEach((c, i) => { if (!(c.ok && c.w > 400 && c.h > 400) || c.blurry) console.log('  ', names[i], JSON.stringify(c)); });
+  check(cleaned.every((c) => c.ok && c.w > 400 && c.h > 400), 'cleanup: every page has a full-size cleaned PNG');
+  const flagged = cleaned.filter((c) => c.blurry).length;
+  console.log(`  estimated blur ${Math.min(...cleaned.map((c) => c.blur)).toFixed(2)} to ${Math.max(...cleaned.map((c) => c.blur)).toFixed(2)} px`);
+  check(flagged === 0, `cleanup: no sharp page flagged as blurry (${flagged} flagged)`);
+
+  await page.setInputFiles('#fileInput', join(scenesDir, 'extra', 'too-blurry.png'));
+  await page.waitForFunction((n) => window.scanatron.state.pages.length === n, names.length + 1, { timeout: 60000 });
+  const prompt = await page.evaluate(() => ({ shown: !document.getElementById('blurPrompt').hidden, text: document.getElementById('blurText').textContent }));
+  check(prompt.shown, `cleanup: a very blurry shot asks to retake ("${prompt.text}")`);
+  if (shotDir) await page.screenshot({ path: join(shotDir, 'blur-prompt.png') });
+  await page.click('#blurRetake');
+  await page.waitForFunction((n) => window.scanatron.state.pages.length === n, names.length, { timeout: 10000 });
+  check(true, 'cleanup: retake removes the blurry page');
+
+  /* Export: one full-size PNG per page, in order, inside a valid ZIP. */
+  if (!(await page.isVisible('#zipBtn'))) await page.click('#trayBtn');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#zipBtn')]);
+  const zipPath = join(shotDir || '/tmp', 'export.zip');
+  await download.saveAs(zipPath);
+  const { execFileSync } = await import('node:child_process');
+  const listing = execFileSync('python3', ['-c', `
+import sys, zipfile, struct
+z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None
+for i in z.infolist():
+    d = z.read(i)
+    w, h = struct.unpack('>II', d[16:24])
+    print(i.filename, w, h, d[:8] == bytes([137,80,78,71,13,10,26,10]))
+`, zipPath]).toString().trim().split('\n');
+  const okPngs = listing.filter((l) => l.endsWith('True')).length;
+  check(listing.length === names.length && okPngs === names.length && listing[0].startsWith('page-01.png'),
+    `export: ZIP holds ${okPngs}/${names.length} PNG pages (first: ${listing[0]})`);
+
+  /* Pages saved by the earlier version (no cleaned image yet) get cleaned after an update. */
+  await page.evaluate(async () => {
+    const all = await window.scanatron.pages.all();
+    const old = { ...all[0], id: 'old-version-page', order: -1 };
+    for (const k of ['cleaned', 'cleanWidth', 'cleanHeight', 'blur', 'blurry']) delete old[k];
+    await window.scanatron.pages.put(old);
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.scanatron?.state.pages.some((p) => p.id === 'old-version-page' && p.cleaned), null, { timeout: 60000 });
+  check(true, 'upgrade: a page saved before cleanup existed is kept and cleaned');
   if (shotDir) {
     await mkdir(shotDir, { recursive: true });
     await page.waitForTimeout(600);

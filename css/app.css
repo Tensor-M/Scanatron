@@ -364,3 +364,41 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   z-index: 20;
   max-width: calc(100% - 32px);
 }
+
+.page .badge {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+}
+
+/* Shown over the camera when a shot is too blurry to fix. */
+.blur-prompt {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 64px);
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px));
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-areas: "thumb text" "thumb actions";
+  gap: 6px 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  z-index: 6;
+}
+.blur-prompt img { grid-area: thumb; width: 56px; height: 72px; object-fit: cover; border-radius: 6px; background: var(--panel-2); }
+.blur-prompt p { grid-area: text; margin: 0; font-weight: 600; }
+.blur-actions { grid-area: actions; display: flex; gap: 8px; }
+.primary.small, .secondary.small { min-width: 0; height: 38px; padding: 0 18px; border-radius: 19px; font-size: 15px; }
+
+.export { display: flex; gap: 8px; padding: 0 16px 12px; }
+.export button { flex: 1; }
