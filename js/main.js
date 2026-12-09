@@ -122,7 +122,8 @@ function onLiveResult(r) {
   if (DEBUG) {
     els.debug.hidden = false;
     els.debug.textContent = `${camera.width}x${camera.height}  ${state.fps.toFixed(0)} fps\n` +
-      `sharp ${r.sharpness.toFixed(0)}  light ${r.brightness.toFixed(0)}\n${state.decision.state}`;
+      `sharp ${r.sharpness.toFixed(0)}  light ${r.brightness.toFixed(0)}\n` +
+      `score ${(r.score || 0).toFixed(2)} of ${r.candidates}  ${state.decision.state}`;
   }
 }
 
@@ -155,7 +156,7 @@ function draw() {
   const progress = state.autoMode && state.decision.state === 'holding' ? state.decision.progress : 0;
   els.ring.style.strokeDashoffset = String(RING_LENGTH * (1 - progress));
 
-  const target = camera.active ? state.last?.quad : null;
+  const target = camera.active ? state.decision.quad : null;
   if (target) {
     state.shown = state.shown ? state.shown.map((p, i) => [lerp(p[0], target[i][0], 0.45), lerp(p[1], target[i][1], 0.45)]) : target;
     state.shownAlpha = Math.min(1, state.shownAlpha + 0.2);
@@ -193,7 +194,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 async function capture(source) {
   if (state.capturing || !camera.active) return;
   state.capturing = true;
-  const live = state.last;
+  const live = { quad: state.decision.quad, sig: state.last?.sig };
   const liveAspect = camera.width / camera.height;
   flash();
   try {
@@ -229,9 +230,10 @@ async function processImage(blob, source, live, liveAspect) {
   const img = await loadImage(blob);
   const width = img.naturalWidth;
   const height = img.naturalHeight;
-  const r = await detector.detect(imageDataFrom(img, width, height, STILL_SIZE), { thumbSize: THUMB_SIZE });
-  let quad = r.quad;
-  if (!quad && live?.quad && Math.abs(width / height - liveAspect) < 0.02) quad = live.quad;
+  const sameFraming = live?.quad && Math.abs(width / height - liveAspect) < 0.02;
+  const hint = sameFraming ? live.quad : undefined;
+  const r = await detector.detect(imageDataFrom(img, width, height, STILL_SIZE), { thumbSize: THUMB_SIZE, hint });
+  const quad = r.quad || hint || null;
   const page = {
     id: newId(),
     order: Date.now() + Math.random(),

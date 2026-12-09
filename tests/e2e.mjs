@@ -99,6 +99,12 @@ if (videoPath) {
   await page.waitForFunction(() => window.scanatron.state.pendingCount === 0, null, { timeout: 20000 });
   console.log(timeline.filter((l, i) => i === 0 || l.split(' ').slice(1).join(' ') !== timeline[i - 1].split(' ').slice(1).join(' ')).join('\n'));
   const stored = await storedQuads(page);
+  stored.forEach((s, i) => console.log(`  page ${i + 1}: off A ${(shift(s.quad, truth.a) * 100).toFixed(1)}%, off B ${(shift(s.quad, truth.b) * 100).toFixed(1)}%`));
+  if (shotDir) {
+    await page.click('#trayBtn');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: join(shotDir, 'camera-tray.png') });
+  }
   check(stored.length === truth.expectedPages, `camera: captured ${stored.length} pages, expected ${truth.expectedPages}`);
   if (stored[0]?.quad) check(shift(stored[0].quad, truth.a) < 0.02, `camera: page A corners within 2% (${(shift(stored[0].quad, truth.a) * 100).toFixed(2)}%)`);
   if (stored[1]?.quad) check(shift(stored[1].quad, truth.b) < 0.02, `camera: page B corners within 2% (${(shift(stored[1].quad, truth.b) * 100).toFixed(2)}%)`);

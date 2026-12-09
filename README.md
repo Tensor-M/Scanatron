@@ -5,8 +5,8 @@ Scan paper pages with your phone or computer camera and export clean, high-quali
 ## What works so far
 
 - Live camera feed on iOS Safari, Android Chrome and desktop browsers, with camera switching and a flashlight button where the device supports it.
-- Page-edge detection (OpenCV.js in a Web Worker) with an outline drawn over the preview.
-- Auto-capture: hold the page still for about 0.7 s and it takes the shot. It will not take the same page twice, so you can just keep turning pages. A manual shutter (or Space/Enter on desktop) is always available.
+- Page-edge detection (OpenCV.js in a Web Worker) with an outline drawn over the preview. It handles stapled packets, where the sheets underneath stick out around the top page.
+- Auto-capture: keep the page roughly in frame for about half a second and it takes the shot. Normal hand shake is fine. It will not take the same page twice, so you can just keep turning pages. A manual shutter (or Space/Enter on desktop) is always available.
 - Import photos with the file picker, drag and drop, or paste.
 - Pages are saved in the browser (IndexedDB), so a reload does not lose them.
 
