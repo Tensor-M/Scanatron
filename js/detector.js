@@ -28,14 +28,33 @@ export class Detector {
   }
 }
 
-/* Compares two page signatures with brightness/contrast normalized away. 0 = identical. */
+export const SIG_W = 24;
+export const SIG_H = 32;
+
+/* Compares two page signatures with brightness and contrast normalized away, allowing
+   the pages to be misaligned by a cell. 0 = identical; different pages
+   usually score above 0.5. */
 export function signatureDistance(a, b) {
-  if (!a || !b || a.length !== b.length) return Infinity;
+  if (!a || !b || a.length !== b.length || a.length !== SIG_W * SIG_H) return Infinity;
   const za = zscore(a);
   const zb = zscore(b);
-  let sum = 0;
-  for (let i = 0; i < za.length; i++) sum += Math.abs(za[i] - zb[i]);
-  return sum / za.length;
+  let best = Infinity;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      let sum = 0;
+      let n = 0;
+      for (let y = 1; y < SIG_H - 1; y++) {
+        const ra = y * SIG_W;
+        const rb = (y + dy) * SIG_W + dx;
+        for (let x = 1; x < SIG_W - 1; x++) {
+          sum += Math.abs(za[ra + x] - zb[rb + x]);
+          n++;
+        }
+      }
+      best = Math.min(best, sum / n);
+    }
+  }
+  return best;
 }
 
 function zscore(v) {
